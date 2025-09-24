@@ -1,0 +1,11 @@
+{
+   name: living-ledger,
+  private: true,
+  version: 0.1.0,
+  workspaces: [frontend, backend, mock-bank],
+  scripts: {
+    build: echo build root,
+    dev: echo run dev via compose,
+    lint: echo lint root
+  }
+}

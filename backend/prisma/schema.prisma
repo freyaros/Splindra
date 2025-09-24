@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role { user admin }
+
+enum GroupRole { member admin }
+
+enum ExpenseType { individual equal_split custom_split recurring }
+
+enum PaymentStatus { pending completed failed }
+
+enum PaymentProvider { stripe manual }
+
+enum BankProvider { plaid saltedge yodlee mock }
+
+enum BankStatus { active revoked error }
+
+model User {
+  id               String      @id @default(uuid())
+  name             String
+  email            String?     @unique
+  phone            String?
+  university_id    String?
+  register_number  String?
+  password_hash    String
+  role             Role        @default(user)
+  created_at       DateTime    @default(now())
+  last_active      DateTime    @updatedAt
+  memberships      Membership[]
+  expenses         Expense[]   @relation("ExpenseCreatedBy")
+  auditLogs        AuditLog[]
+}
+
+model Group {
+  id           String       @id @default(uuid())
+  name         String
+  owner_id     String
+  owner        User         @relation(fields: [owner_id], references: [id])
+  invite_code  String       @unique
+  created_at   DateTime     @default(now())
+  currency     String       @default("INR")
+  memberships  Membership[]
+  expenses     Expense[]
+  goals        Goal[]
+}
+
+model Membership {
+  id               String    @id @default(uuid())
+  group_id         String
+  user_id          String
+  role             GroupRole @default(member)
+  joined_at        DateTime  @default(now())
+  share_percentage Decimal?
+  group            Group     @relation(fields: [group_id], references: [id])
+  user             User      @relation(fields: [user_id], references: [id])
+}
+
+model Expense {
+  id            String      @id @default(uuid())
+  group_id      String
+  created_by    String
+  title         String
+  amount        Decimal
+  currency      String
+  type          ExpenseType
+  split_details Json
+  category      String
+  receipt_url   String?
+  metadata      Json?
+  created_at    DateTime    @default(now())
+  group         Group       @relation(fields: [group_id], references: [id])
+  creator       User        @relation("ExpenseCreatedBy", fields: [created_by], references: [id])
+  payments      Payment[]
+}
+
+model Payment {
+  id                    String          @id @default(uuid())
+  expense_id            String?
+  from_user             String
+  to_user_or_provider   String
+  amount                Decimal
+  status                PaymentStatus   @default(pending)
+  provider              PaymentProvider
+  provider_response     Json?
+  created_at            DateTime        @default(now())
+  expense               Expense?        @relation(fields: [expense_id], references: [id])
+}
+
+model Goal {
+  id              String   @id @default(uuid())
+  group_id        String
+  title           String
+  target_amount   Decimal
+  current_amount  Decimal  @default(0)
+  deadline        DateTime?
+  contributions   Json     @default("[]")
+  created_at      DateTime @default(now())
+  group           Group    @relation(fields: [group_id], references: [id])
+}
+
+model BankConnection {
+  id            String        @id @default(uuid())
+  user_id       String
+  provider      BankProvider
+  provider_meta Json
+  status        BankStatus    @default(active)
+  created_at    DateTime      @default(now())
+  user          User          @relation(fields: [user_id], references: [id])
+  transactions  Transaction[]
+}
+
+model Transaction {
+  id                   String   @id @default(uuid())
+  bank_connection_id   String
+  external_id          String
+  amount               Decimal
+  date                 DateTime
+  description          String
+  matched_expense_id   String?
+  metadata             Json
+  created_at           DateTime @default(now())
+  bank_connection      BankConnection @relation(fields: [bank_connection_id], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  user_id    String?
+  action     String
+  resource   String
+  details    Json
+  created_at DateTime @default(now())
+  user       User?    @relation(fields: [user_id], references: [id])
+}
+
+
